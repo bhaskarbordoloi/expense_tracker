@@ -1,316 +1,59 @@
 <!DOCTYPE html>
-<html>
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Expense Tracker</title>
+<html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Personal Expense Tracker</title>
+<style>
+body{font-family:-apple-system,BlinkMacSystemFont,sans-serif;background:#f5f5f7;margin:0}
+.tabs{display:flex;background:#111}.tab{flex:1;padding:14px;border:0;background:#111;color:#fff}.tab.active{background:#007AFF}
+.page{display:none;padding:20px}.page.active{display:block}
+.balance{text-align:center;font-size:60px;font-weight:700;margin:60px 0 30px}
+.center{text-align:center}.btn{padding:14px 22px;margin:6px;border:0;border-radius:12px;background:#007AFF;color:#fff}
+.card{background:#fff;padding:14px;border-radius:12px;margin:10px 0;box-shadow:0 2px 6px rgba(0,0,0,.08)}
+.row{display:flex;justify-content:space-between}.small{color:#666;font-size:13px}
+.modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.4);justify-content:center;align-items:center}
+.box{background:#fff;padding:20px;border-radius:14px;width:min(340px,90vw)}
+input,label{display:block;width:100%;margin:10px 0}input{padding:10px}
+</style></head><body>
+<div class=tabs><button class="tab active" onclick="show('home',this)">Home</button><button class=tab onclick="show('log',this)">Expense Log</button></div>
+<div id=home class="page active"><div class=center><div>Current Balance</div><div id=bal class=balance></div><button class=btn onclick="openExpense()">Enter Expense</button><button class=btn onclick="openBudget()">New Month / Set Balance</button></div></div>
+<div id=log class=page><div id=list></div></div>
 
-  <style>
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-      font-family: Arial, sans-serif;
-    }
+<div id=expenseModal class=modal><div class=box><h3 id=expTitle>Add Expense</h3><input id=name placeholder="Expense"><input id=amt type=number placeholder="Amount"><button class=btn onclick="saveExpense()">Save</button><button class=btn onclick="closeModals()">Cancel</button></div></div>
 
-    body {
-      background: #f5f5f5;
-      color: #222;
-    }
-
-    .tabs {
-      display: flex;
-      background: #111;
-    }
-
-    .tab {
-      flex: 1;
-      padding: 16px;
-      border: none;
-      background: #111;
-      color: white;
-      font-size: 16px;
-      cursor: pointer;
-    }
-
-    .tab.active {
-      background: #333;
-    }
-
-    .page {
-      display: none;
-      padding: 30px 20px;
-      min-height: calc(100vh - 55px);
-    }
-
-    .page.active {
-      display: block;
-    }
-
-    .balance-container {
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-      align-items: center;
-      height: 70vh;
-    }
-
-    .balance-label {
-      font-size: 20px;
-      margin-bottom: 20px;
-      color: #666;
-    }
-
-    .balance {
-      font-size: 72px;
-      font-weight: bold;
-      margin-bottom: 50px;
-    }
-
-    .main-btn {
-      padding: 15px 30px;
-      border: none;
-      border-radius: 12px;
-      background: #007AFF;
-      color: white;
-      font-size: 18px;
-      cursor: pointer;
-    }
-
-    .expense-item {
-      background: white;
-      border-radius: 12px;
-      padding: 16px;
-      margin-bottom: 12px;
-      box-shadow: 0 1px 4px rgba(0,0,0,0.08);
-    }
-
-    .expense-top {
-      display: flex;
-      justify-content: space-between;
-      margin-bottom: 8px;
-    }
-
-    .expense-title {
-      font-size: 18px;
-      font-weight: bold;
-    }
-
-    .expense-amount {
-      color: red;
-      font-weight: bold;
-    }
-
-    .expense-date {
-      color: #777;
-      font-size: 13px;
-    }
-
-    .modal {
-      display: none;
-      position: fixed;
-      inset: 0;
-      background: rgba(0,0,0,0.5);
-      justify-content: center;
-      align-items: center;
-      padding: 20px;
-    }
-
-    .modal-content {
-      background: white;
-      width: 100%;
-      max-width: 350px;
-      border-radius: 16px;
-      padding: 25px;
-    }
-
-    .modal-content h2 {
-      margin-bottom: 20px;
-    }
-
-    input {
-      width: 100%;
-      padding: 14px;
-      margin-bottom: 15px;
-      border: 1px solid #ddd;
-      border-radius: 10px;
-      font-size: 16px;
-    }
-
-    .modal-buttons {
-      display: flex;
-      gap: 10px;
-    }
-
-    .save-btn,
-    .cancel-btn {
-      flex: 1;
-      padding: 14px;
-      border: none;
-      border-radius: 10px;
-      font-size: 16px;
-      cursor: pointer;
-    }
-
-    .save-btn {
-      background: #007AFF;
-      color: white;
-    }
-
-    .cancel-btn {
-      background: #ddd;
-    }
-
-    .empty {
-      text-align: center;
-      color: #888;
-      margin-top: 40px;
-    }
-  </style>
-</head>
-
-<body>
-
-  <div class="tabs">
-    <button class="tab active" onclick="showTab('home', this)">Home</button>
-    <button class="tab" onclick="showTab('log', this)">Expense Log</button>
-  </div>
-
-  <div id="home" class="page active">
-    <div class="balance-container">
-      <div class="balance-label">Current Balance</div>
-      <div class="balance" id="balance">11144</div>
-
-      <button class="main-btn" onclick="openModal()">
-        Enter Expense
-      </button>
-    </div>
-  </div>
-
-  <div id="log" class="page">
-    <div id="expenseList"></div>
-  </div>
-
-  <div class="modal" id="modal">
-    <div class="modal-content">
-      <h2>Add Expense</h2>
-
-      <input
-        type="text"
-        id="expenseTitle"
-        placeholder="Expense heading"
-      >
-
-      <input
-        type="number"
-        id="expenseAmount"
-        placeholder="Amount"
-      >
-
-      <div class="modal-buttons">
-        <button class="save-btn" onclick="addExpense()">
-          Save
-        </button>
-
-        <button class="cancel-btn" onclick="closeModal()">
-          Cancel
-        </button>
-      </div>
-    </div>
-  </div>
+<div id=budgetModal class=modal><div class=box><h3>Set Monthly Balance</h3><input id=budget type=number placeholder="Balance"><label><input id=clear type=checkbox style="width:auto;display:inline"> Clear expense history</label><button class=btn onclick="saveBudget()">Save</button><button class=btn onclick="closeModals()">Cancel</button></div></div>
 
 <script>
-
-let savedBalance = localStorage.getItem("balance");
-let balance = savedBalance !== null ? Number(savedBalance) : 11144;
-
-let expenses = JSON.parse(localStorage.getItem("expenses")) || [];
-
-document.getElementById("balance").innerText = balance;
-
-renderExpenses();
-
-function showTab(tabId, btn) {
-  document.querySelectorAll(".page").forEach(page => {
-    page.classList.remove("active");
-  });
-
-  document.querySelectorAll(".tab").forEach(tab => {
-    tab.classList.remove("active");
-  });
-
-  document.getElementById(tabId).classList.add("active");
-  btn.classList.add("active");
+const DEF=4699;
+let balance=Number(localStorage.getItem('bal')); if(isNaN(balance)) balance=DEF;
+let expenses=JSON.parse(localStorage.getItem('exp')||'[]');
+let edit=-1;
+function persist(){localStorage.setItem('bal',balance);localStorage.setItem('exp',JSON.stringify(expenses));}
+function esc(s){return String(s).replace(/[&<>"]/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[m]));}
+function render(){
+bal.textContent="₹"+balance.toLocaleString();
+list.innerHTML="";
+if(!expenses.length){list.innerHTML="<p>No expenses yet.</p>";return;}
+expenses.forEach((e,i)=>{
+ let c=document.createElement('div');c.className='card';
+ c.innerHTML=`<div class=row><b>${esc(e.title)}</b><b>-₹${e.amount.toLocaleString()}</b></div><div class=small>${e.date}</div>`;
+ let eb=document.createElement('button');eb.className='btn';eb.textContent='Edit';eb.onclick=()=>{edit=i;expTitle.textContent='Edit Expense';name.value=e.title;amt.value=e.amount;expenseModal.style.display='flex';};
+ let db=document.createElement('button');db.className='btn';db.style.background='#d9534f';db.textContent='Delete';db.onclick=()=>{if(confirm('Delete?')){balance+=e.amount;expenses.splice(i,1);persist();render();}};
+ c.append(eb,db);list.append(c);
+});
 }
-
-function openModal() {
-  document.getElementById("modal").style.display = "flex";
+function openExpense(){edit=-1;expTitle.textContent='Add Expense';name.value='';amt.value='';expenseModal.style.display='flex';}
+function openBudget(){budget.value=balance;clear.checked=false;budgetModal.style.display='flex';}
+function closeModals(){expenseModal.style.display='none';budgetModal.style.display='none';}
+function saveExpense(){
+let t=name.value.trim(),a=Number(amt.value);if(!t||a<=0)return alert('Invalid input');
+if(edit==-1){balance-=a;expenses.unshift({title:t,amount:a,date:new Date().toLocaleString()});}
+else{balance+=expenses[edit].amount;balance-=a;expenses[edit]={...expenses[edit],title:t,amount:a};}
+persist();closeModals();render();}
+function saveBudget(){
+let b=Number(budget.value);if(isNaN(b)||b<0)return alert('Enter valid balance');
+balance=b;
+if(clear.checked) expenses=[];
+persist();closeModals();render();
 }
-
-function closeModal() {
-  document.getElementById("modal").style.display = "none";
-}
-
-function addExpense() {
-
-  const title = document.getElementById("expenseTitle").value.trim();
-  const amount = Number(
-    document.getElementById("expenseAmount").value
-  );
-
-  if (!title || amount <= 0) {
-    alert("Please enter valid details.");
-    return;
-  }
-
-  balance -= amount;
-
-  const expense = {
-    title: title,
-    amount: amount,
-    date: new Date().toLocaleString()
-  };
-
-  expenses.unshift(expense);
-
-  localStorage.setItem("balance", balance);
-  localStorage.setItem("expenses", JSON.stringify(expenses));
-
-  document.getElementById("balance").innerText = balance;
-
-  document.getElementById("expenseTitle").value = "";
-  document.getElementById("expenseAmount").value = "";
-
-  closeModal();
-
-  renderExpenses();
-}
-
-function renderExpenses() {
-
-  const list = document.getElementById("expenseList");
-
-  if (expenses.length === 0) {
-    list.innerHTML =
-      '<div class="empty">No expenses added yet.</div>';
-    return;
-  }
-
-  list.innerHTML = expenses.map(expense => `
-    <div class="expense-item">
-      <div class="expense-top">
-        <div class="expense-title">${expense.title}</div>
-        <div class="expense-amount">-₹${expense.amount}</div>
-      </div>
-
-      <div class="expense-date">
-        ${expense.date}
-      </div>
-    </div>
-  `).join("");
-}
-
-</script>
-
-</body>
-</html>
+function show(id,btn){document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));document.getElementById(id).classList.add('active');btn.classList.add('active');}
+render();
+</script></body></html>
