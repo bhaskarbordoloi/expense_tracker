@@ -1,59 +1,75 @@
-<!DOCTYPE html>
-<html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Personal Expense Tracker</title>
-<style>
-body{font-family:-apple-system,BlinkMacSystemFont,sans-serif;background:#f5f5f7;margin:0}
-.tabs{display:flex;background:#111}.tab{flex:1;padding:14px;border:0;background:#111;color:#fff}.tab.active{background:#007AFF}
-.page{display:none;padding:20px}.page.active{display:block}
-.balance{text-align:center;font-size:60px;font-weight:700;margin:60px 0 30px}
-.center{text-align:center}.btn{padding:14px 22px;margin:6px;border:0;border-radius:12px;background:#007AFF;color:#fff}
-.card{background:#fff;padding:14px;border-radius:12px;margin:10px 0;box-shadow:0 2px 6px rgba(0,0,0,.08)}
-.row{display:flex;justify-content:space-between}.small{color:#666;font-size:13px}
-.modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.4);justify-content:center;align-items:center}
-.box{background:#fff;padding:20px;border-radius:14px;width:min(340px,90vw)}
-input,label{display:block;width:100%;margin:10px 0}input{padding:10px}
+<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Expense Tracker</title><style>
+*{box-sizing:border-box}body{font-family:-apple-system,sans-serif;margin:0;background:#f5f5f7}
+.tabs{display:flex;background:#111}.tab{flex:1;padding:14px;color:#fff;background:#111;border:0}.active{background:#007AFF}
+.page{display:none;padding:20px}.page.active{display:block}.card{background:#fff;padding:15px;border-radius:12px;margin:10px 0}
+.btn{padding:12px;border:0;border-radius:10px;background:#007AFF;color:#fff;width:100%;margin:6px 0}
+.actions{display:flex;gap:8px}.actions button{flex:1;padding:10px}.edit{background:#ffb300}.delete{background:#d32f2f;color:#fff}
+.modal{display:none;position:fixed;inset:0;background:#0007;justify-content:center;align-items:center;padding:20px}
+.box{background:#fff;padding:20px;border-radius:14px;width:100%;max-width:360px}
+input{width:100%;padding:10px;margin:8px 0}
 </style></head><body>
-<div class=tabs><button class="tab active" onclick="show('home',this)">Home</button><button class=tab onclick="show('log',this)">Expense Log</button></div>
-<div id=home class="page active"><div class=center><div>Current Balance</div><div id=bal class=balance></div><button class=btn onclick="openExpense()">Enter Expense</button><button class=btn onclick="openBudget()">New Month / Set Balance</button></div></div>
-<div id=log class=page><div id=list></div></div>
+<div class=tabs><button class="tab active" onclick="tab('h',this)">Home</button><button class=tab onclick="tab('l',this)">Log</button></div>
+<div id=h class="page active"><div class=card><div>Budget <b id=bud></b></div><div>Spent <b id=sp></b></div><div>Remaining <b id=rem></b></div></div><button class=btn onclick="openAdd()">Enter Expense</button><button class=btn onclick="openBudget()">New Month / Set Balance</button></div>
+<div id=l class=page><div id=list></div></div>
 
-<div id=expenseModal class=modal><div class=box><h3 id=expTitle>Add Expense</h3><input id=name placeholder="Expense"><input id=amt type=number placeholder="Amount"><button class=btn onclick="saveExpense()">Save</button><button class=btn onclick="closeModals()">Cancel</button></div></div>
-
-<div id=budgetModal class=modal><div class=box><h3>Set Monthly Balance</h3><input id=budget type=number placeholder="Balance"><label><input id=clear type=checkbox style="width:auto;display:inline"> Clear expense history</label><button class=btn onclick="saveBudget()">Save</button><button class=btn onclick="closeModals()">Cancel</button></div></div>
+<div id=expModal class=modal><div class=box><h3 id=mh>Add Expense</h3><input id=ename><input id=eamt type=number><button class=btn onclick="saveExp()">Save</button><button class=btn onclick="closeM()">Cancel</button></div></div>
+<div id=budModal class=modal><div class=box><h3>Set Budget</h3><input id=budget><label><input id=clr type=checkbox style="width:auto"> Clear history</label><button class=btn onclick="saveBudget()">Save</button><button class=btn onclick="closeM()">Cancel</button></div></div>
 
 <script>
-const DEF=4699;
-let balance=Number(localStorage.getItem('bal')); if(isNaN(balance)) balance=DEF;
-let expenses=JSON.parse(localStorage.getItem('exp')||'[]');
-let edit=-1;
-function persist(){localStorage.setItem('bal',balance);localStorage.setItem('exp',JSON.stringify(expenses));}
-function esc(s){return String(s).replace(/[&<>"]/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[m]));}
+let budget=Number(localStorage.getItem("budget"));if(isNaN(budget))budget=4699;
+let expenses=JSON.parse(localStorage.getItem("expenses")||"[]");
+let editIndex=null;
+function persist(){localStorage.setItem("budget",budget);localStorage.setItem("expenses",JSON.stringify(expenses))}
+const spent=()=>expenses.reduce((a,b)=>a+b.amount,0);
 function render(){
-bal.textContent="₹"+balance.toLocaleString();
+bud.textContent="₹"+budget.toLocaleString();sp.textContent="₹"+spent().toLocaleString();rem.textContent="₹"+(budget-spent()).toLocaleString();
 list.innerHTML="";
-if(!expenses.length){list.innerHTML="<p>No expenses yet.</p>";return;}
+if(!expenses.length){list.innerHTML="<div class='card'>No expenses</div>";return;}
 expenses.forEach((e,i)=>{
- let c=document.createElement('div');c.className='card';
- c.innerHTML=`<div class=row><b>${esc(e.title)}</b><b>-₹${e.amount.toLocaleString()}</b></div><div class=small>${e.date}</div>`;
- let eb=document.createElement('button');eb.className='btn';eb.textContent='Edit';eb.onclick=()=>{edit=i;expTitle.textContent='Edit Expense';name.value=e.title;amt.value=e.amount;expenseModal.style.display='flex';};
- let db=document.createElement('button');db.className='btn';db.style.background='#d9534f';db.textContent='Delete';db.onclick=()=>{if(confirm('Delete?')){balance+=e.amount;expenses.splice(i,1);persist();render();}};
- c.append(eb,db);list.append(c);
+const c=document.createElement("div");c.className="card";
+const r=document.createElement("div");r.innerHTML="<b></b><span></span>";r.style.display="flex";r.style.justifyContent="space-between";
+r.children[0].textContent=e.title;r.children[1].textContent="-₹"+e.amount.toLocaleString();c.appendChild(r);
+const d=document.createElement("div");d.textContent=e.date;d.style.fontSize="12px";c.appendChild(d);
+const a=document.createElement("div");a.className="actions";
+const eb=document.createElement("button");eb.className="edit";eb.type="button";eb.textContent="Edit";eb.dataset.index=i;
+const db=document.createElement("button");db.className="delete";db.type="button";db.textContent="Delete";db.dataset.index=i;
+a.append(eb,db);c.append(a);list.append(c);
 });
 }
-function openExpense(){edit=-1;expTitle.textContent='Add Expense';name.value='';amt.value='';expenseModal.style.display='flex';}
-function openBudget(){budget.value=balance;clear.checked=false;budgetModal.style.display='flex';}
-function closeModals(){expenseModal.style.display='none';budgetModal.style.display='none';}
-function saveExpense(){
-let t=name.value.trim(),a=Number(amt.value);if(!t||a<=0)return alert('Invalid input');
-if(edit==-1){balance-=a;expenses.unshift({title:t,amount:a,date:new Date().toLocaleString()});}
-else{balance+=expenses[edit].amount;balance-=a;expenses[edit]={...expenses[edit],title:t,amount:a};}
-persist();closeModals();render();}
-function saveBudget(){
-let b=Number(budget.value);if(isNaN(b)||b<0)return alert('Enter valid balance');
-balance=b;
-if(clear.checked) expenses=[];
-persist();closeModals();render();
+function openAdd(){editIndex=null;mh.textContent="Add Expense";ename.value="";eamt.value="";expModal.style.display="flex";}
+function saveExp(){const t=ename.value.trim(),a=Number(eamt.value);if(!t||a<=0)return alert("Invalid");
+if(editIndex===null){expenses.unshift({title:t,amount:a,date:new Date().toLocaleString()});}
+else{expenses[editIndex].title=t;expenses[editIndex].amount=a;}
+persist();closeM();render();}
+function openBudget(){
+document.getElementById("budget").value=budget;
+document.getElementById("clr").checked=false;
+document.getElementById("budModal").style.display="flex";
 }
-function show(id,btn){document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));document.getElementById(id).classList.add('active');btn.classList.add('active');}
+function saveBudget(){const b=Number(document.getElementById("budget").value);if(isNaN(b))return;budget=b;if(clr.checked)expenses=[];persist();closeM();render();}
+function closeM(){expModal.style.display="none";budModal.style.display="none";}
+function tab(id,btn){document.querySelectorAll(".page").forEach(x=>x.classList.remove("active"));document.querySelectorAll(".tab").forEach(x=>x.classList.remove("active"));document.getElementById(id).classList.add("active");btn.classList.add("active");}
+
+document.getElementById("list").addEventListener("click",function(e){
+ const idx=e.target.dataset.index;
+ if(idx===undefined)return;
+ const i=Number(idx);
+ if(e.target.classList.contains("delete")){
+   if(confirm("Delete expense?")){
+      expenses.splice(i,1);
+      persist();
+      render();
+   }
+ }
+ if(e.target.classList.contains("edit")){
+    editIndex=i;
+    document.getElementById("mh").textContent="Edit Expense";
+    document.getElementById("ename").value=expenses[i].title;
+    document.getElementById("eamt").value=expenses[i].amount;
+    document.getElementById("expModal").style.display="flex";
+ }
+});
+
 render();
 </script></body></html>
